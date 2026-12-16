@@ -22,11 +22,12 @@ class GamepadView(
     private val layout = GamepadLayout()
     private val statusRect = RectF()
     private val drawRect = RectF()
+    private val fontMetrics = Paint.FontMetrics()
 
     @Volatile
     private var statusHost: String = ""
     @Volatile
-    private var statusRttMs: Int = -1
+    private var cachedStatusText: String = "…"
 
     private var exitPointerId: Int = -1
     private var exitDownUptimeMs: Long = 0L
@@ -96,12 +97,12 @@ class GamepadView(
 
     fun setConnectionInfo(host: String) {
         statusHost = host
-        statusRttMs = -1
+        cachedStatusText = "$host • …  (утрим. для виходу)"
         postInvalidate()
     }
 
     fun updateRtt(rttMs: Int) {
-        statusRttMs = rttMs
+        cachedStatusText = "$statusHost • $rttMs мс  (утрим. для виходу)"
         postInvalidate()
     }
 
@@ -386,22 +387,18 @@ class GamepadView(
         }
         canvas.drawRoundRect(statusRect, 20f, 20f, strokePaint)
 
-        val rttText = if (statusRttMs >= 0) "${statusRttMs} мс" else "…"
-        val text = if (exitProgress > 0f) {
-            "Вихід…"
-        } else {
-            "$statusHost • $rttText  (утрим. для виходу)"
-        }
+        val text = if (exitProgress > 0f) EXIT_HOLD_LABEL else cachedStatusText
         drawCenteredText(canvas, text, statusRect.centerX(), statusRect.centerY(), statusTextPaint)
     }
 
     private fun drawCenteredText(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint) {
-        val fm = paint.fontMetrics
-        val baseline = y - (fm.ascent + fm.descent) * 0.5f
+        paint.getFontMetrics(fontMetrics)
+        val baseline = y - (fontMetrics.ascent + fontMetrics.descent) * 0.5f
         canvas.drawText(text, x, baseline, paint)
     }
 
     companion object {
         private const val EXIT_HOLD_MS = 600L
+        private const val EXIT_HOLD_LABEL = "Вихід…"
     }
 }

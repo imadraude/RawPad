@@ -13,6 +13,18 @@ pub struct ServerConfig {
     pub watchdog_timeout: Duration,
 }
 
+const WSAEMSGSIZE: i32 = 10040;
+
+pub(crate) fn is_ignorable_recv_error(err: &io::Error) -> bool {
+    matches!(
+        err.kind(),
+        io::ErrorKind::WouldBlock
+            | io::ErrorKind::TimedOut
+            | io::ErrorKind::Interrupted
+            | io::ErrorKind::ConnectionReset
+    ) || err.raw_os_error() == Some(WSAEMSGSIZE)
+}
+
 pub fn run_loop<S: GamepadSink>(
     socket: UdpSocket,
     config: &ServerConfig,
@@ -62,14 +74,7 @@ pub fn run_loop<S: GamepadSink>(
                     }
                 }
             }
-            Err(err)
-                if matches!(
-                    err.kind(),
-                    io::ErrorKind::WouldBlock
-                        | io::ErrorKind::TimedOut
-                        | io::ErrorKind::Interrupted
-                        | io::ErrorKind::ConnectionReset
-                ) => {}
+            Err(err) if is_ignorable_recv_error(&err) => {}
             Err(err) => {
                 let _ = sink.reset();
                 return Err(err);
@@ -160,8 +165,9 @@ mod tests {
         let (n, _) = client.recv_from(&mut resp).unwrap();
         assert_eq!(decode(&resp[..n]), Some(Packet::Pong { client_ts_ms: 999 }));
 
-        // 3. Garbage packet does not crash server
+        // 3. Garbage packet + oversized (>64B) packet do not crash server
         client.send_to(&[0xDE, 0xAD, 0xBE, 0xEF], server_addr).unwrap();
+        client.send_to(&[0xAB; 128], server_addr).unwrap();
 
         // 4. Input state reaches sink
         let expected = GamepadState {
@@ -197,5 +203,15 @@ mod tests {
         // 7. Clean shutdown
         running.store(false, Ordering::Relaxed);
         handle.join().unwrap();
+    }
+
+    #[test]
+    fn ignores_transient_and_wsaemsgsize_recv_errors() {
+        assert!(is_ignorable_recv_error(&io::Error::from(io::ErrorKind::WouldBlock)));
+        assert!(is_ignorable_recv_error(&io::Error::from(io::ErrorKind::TimedOut)));
+        assert!(is_ignorable_recv_error(&io::Error::from(io::ErrorKind::Interrupted)));
+        assert!(is_ignorable_recv_error(&io::Error::from(io::ErrorKind::ConnectionReset)));
+        assert!(is_ignorable_recv_error(&io::Error::from_raw_os_error(10040)));
+        assert!(!is_ignorable_recv_error(&io::Error::from(io::ErrorKind::PermissionDenied)));
     }
 }

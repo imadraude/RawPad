@@ -257,9 +257,19 @@ class MainActivity : Activity() {
         isPlaying = true
         applyImmersiveMode()
 
-        transport.connect(host, port) { rttMs ->
-            gamepadView.updateRtt(rttMs)
-        }
+        transport.connect(
+            host = host,
+            port = port,
+            onRttMs = { rttMs -> gamepadView.updateRtt(rttMs) },
+            onError = { msg ->
+                runOnUiThread {
+                    if (isPlaying) {
+                        returnToConnectOverlay()
+                        discoveryStatus.text = "Помилка підключення: $msg"
+                    }
+                }
+            },
+        )
     }
 
     private fun returnToConnectOverlay() {

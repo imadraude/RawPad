@@ -53,55 +53,59 @@ class UdpTransport(context: Context) {
             val recvBuf = ByteArray(64)
             val seen = HashSet<String>()
 
-            var socket: DatagramSocket? = null
             try {
-                socket = DatagramSocket().apply {
+                DatagramSocket().apply {
                     broadcast = true
                     soTimeout = 150
-                }
-                val targets = collectBroadcastAddresses()
+                }.use { sock ->
+                    val targets = collectBroadcastAddresses()
 
-                fun sendProbe() {
-                    for (addr in targets) {
-                        try {
-                            socket.send(DatagramPacket(reqBuf, reqBuf.size, addr, port))
-                        } catch (_: Exception) {
-                        }
-                    }
-                }
-
-                sendProbe()
-                val start = SystemClock.elapsedRealtime()
-                var retried = false
-                val packet = DatagramPacket(recvBuf, recvBuf.size)
-
-                while (SystemClock.elapsedRealtime() - start < timeoutMs) {
-                    if (!retried && SystemClock.elapsedRealtime() - start >= 180L) {
-                        retried = true
-                        sendProbe()
-                    }
-                    try {
-                        packet.length = recvBuf.size
-                        socket.receive(packet)
-                        val ack = Protocol.decodeDiscoverAck(packet.data, packet.length)
-                        if (ack != null && ack.nonce == nonce) {
-                            val host = packet.address.hostAddress ?: continue
-                            if (seen.add(host)) {
-                                onFound(DiscoveredServer(host, port, ack.name))
+                    fun sendProbe(s: DatagramSocket) {
+                        for (addr in targets) {
+                            try {
+                                s.send(DatagramPacket(reqBuf, reqBuf.size, addr, port))
+                            } catch (_: Exception) {
                             }
                         }
-                    } catch (_: SocketTimeoutException) {
+                    }
+
+                    sendProbe(sock)
+                    val start = SystemClock.elapsedRealtime()
+                    var retried = false
+                    val packet = DatagramPacket(recvBuf, recvBuf.size)
+
+                    while (SystemClock.elapsedRealtime() - start < timeoutMs) {
+                        if (!retried && SystemClock.elapsedRealtime() - start >= 180L) {
+                            retried = true
+                            sendProbe(sock)
+                        }
+                        try {
+                            packet.length = recvBuf.size
+                            sock.receive(packet)
+                            val ack = Protocol.decodeDiscoverAck(packet.data, packet.length)
+                            if (ack != null && ack.nonce == nonce) {
+                                val host = packet.address.hostAddress ?: continue
+                                if (seen.add(host)) {
+                                    onFound(DiscoveredServer(host, port, ack.name))
+                                }
+                            }
+                        } catch (_: SocketTimeoutException) {
+                        }
                     }
                 }
             } catch (_: Exception) {
             } finally {
-                socket?.close()
                 onFinished()
             }
         }, "UltraGamepad-Discovery").start()
     }
 
-    fun connect(host: String, port: Int, onRttMs: (Int) -> Unit) {
+    fun connect(
+        host: String,
+        port: Int,
+        onRttMs: (Int) -> Unit,
+        onError: (String) -> Unit = {},
+    ) {
         disconnect()
         acquireWifiLock()
 
@@ -125,11 +129,15 @@ class UdpTransport(context: Context) {
             var socket: DatagramSocket? = null
             try {
                 val targetAddr = InetAddress.getByName(host)
-                socket = DatagramSocket().apply {
-                    trafficClass = 0xB8 // DSCP EF (Expedited Forwarding -> WMM AC_VO)
+                val sock = DatagramSocket().apply {
                     soTimeout = 250
+                    try {
+                        trafficClass = 0xB8 // DSCP EF (Expedited Forwarding -> WMM AC_VO)
+                    } catch (_: Exception) {
+                    }
                 }
-                startReceiver(socket, sessionRunning, onRttMs)
+                socket = sock
+                startReceiver(sock, sessionRunning, onRttMs)
 
                 val inputBuf = ByteArray(Protocol.INPUT_PACKET_LEN)
                 val inputPacket = DatagramPacket(inputBuf, inputBuf.size, targetAddr, port)
@@ -139,14 +147,15 @@ class UdpTransport(context: Context) {
                 Protocol.encodeDisconnect(discBuf)
                 val discPacket = DatagramPacket(discBuf, discBuf.size, targetAddr, port)
 
-                var seq = 0
-                var lastSendNs = 0L
-                var lastPingNs = 0L
-                var pendingEdgeRepeatNs = 0L
-
                 val heartbeatNs = 50_000_000L
                 val edgeRepeatDelayNs = 2_000_000L
                 val pingIntervalNs = 1_000_000_000L
+
+                val initNs = System.nanoTime()
+                var seq = 0
+                var lastSendNs = initNs - heartbeatNs
+                var lastPingNs = initNs - pingIntervalNs
+                var pendingEdgeRepeatNs = 0L
 
                 var buttons: Int
                 var lt: Int
@@ -181,7 +190,7 @@ class UdpTransport(context: Context) {
                         Protocol.encodeInputState(seq, buttons, lt, rt, lx, ly, rx, ry, inputBuf)
                         seq = (seq + 1) and 0xFFFF
                         try {
-                            socket.send(inputPacket)
+                            sock.send(inputPacket)
                         } catch (_: Exception) {
                         }
                         lastSendNs = now
@@ -196,7 +205,7 @@ class UdpTransport(context: Context) {
                         val ts = SystemClock.elapsedRealtime() and 0xFFFF_FFFFL
                         Protocol.encodePing(ts, pingBuf)
                         try {
-                            socket.send(pingPacket)
+                            sock.send(pingPacket)
                         } catch (_: Exception) {
                         }
                         lastPingNs = now
@@ -217,12 +226,15 @@ class UdpTransport(context: Context) {
 
                 // Clean disconnect: send twice with 2 ms spacing to minimize loss risk
                 try {
-                    socket.send(discPacket)
+                    sock.send(discPacket)
                     Thread.sleep(2L)
-                    socket.send(discPacket)
+                    sock.send(discPacket)
                 } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (sessionRunning.get()) {
+                    onError(e.message ?: "Помилка підключення до $host:$port")
+                }
             } finally {
                 sessionRunning.set(false)
                 socket?.close()
