@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException

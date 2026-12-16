@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import kotlin.math.abs
 import kotlin.math.atan2

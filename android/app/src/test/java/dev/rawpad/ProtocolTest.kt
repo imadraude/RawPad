@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals

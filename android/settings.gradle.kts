@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "UltraGamepad"
+rootProject.name = "RawPad"
 include(":app")

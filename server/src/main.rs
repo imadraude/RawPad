@@ -4,10 +4,10 @@ use std::sync::atomic::AtomicBool;
 #[cfg(windows)]
 use std::sync::atomic::Ordering;
 
-use ultragamepad_server::net::{run_loop, ServerConfig};
-use ultragamepad_server::protocol::DEFAULT_PORT;
-use ultragamepad_server::session::WATCHDOG_TIMEOUT;
-use ultragamepad_server::sink::DryRunSink;
+use rawpad_server::net::{run_loop, ServerConfig};
+use rawpad_server::protocol::DEFAULT_PORT;
+use rawpad_server::session::WATCHDOG_TIMEOUT;
+use rawpad_server::sink::DryRunSink;
 
 static RUNNING: AtomicBool = AtomicBool::new(true);
 
@@ -66,10 +66,10 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<CliArgs, String
 
 fn print_help() {
     println!(
-        "ultragamepad-server v{}\n\
+        "rawpad-server v{}\n\
          Ультралегкий UDP-сервер віртуального Xbox 360 геймпада (ViGEmBus).\n\n\
          Використання:\n\
-           ultragamepad-server [ПАРАМЕТРИ]\n\n\
+           rawpad-server [ПАРАМЕТРИ]\n\n\
          Параметри:\n\
            --port <1..65535>  UDP-порт (за замовчуванням {})\n\
            --name <НАЗВА>     Назва ПК у LAN-автопошуку\n\
@@ -142,7 +142,7 @@ fn main() {
         .map(|ip| ip.to_string())
         .unwrap_or_else(|| "0.0.0.0".to_string());
 
-    println!("=== UltraGamepad Server ===");
+    println!("=== RawPad Server ===");
     println!("ПК:       {}", cli.name);
     println!("Адреса:   {}:{} (UDP)", local_ip, cli.port);
     println!("Вихід:    Ctrl+C");
@@ -160,7 +160,7 @@ fn main() {
     } else {
         #[cfg(windows)]
         {
-            match ultragamepad_server::sink::VigemSink::connect() {
+            match rawpad_server::sink::VigemSink::connect() {
                 Ok(mut sink) => {
                     println!("Контролер: Xbox 360 (ViGEmBus) підключено");
                     run_loop(socket, &config, &mut sink, &RUNNING)

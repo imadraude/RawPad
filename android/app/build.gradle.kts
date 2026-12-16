@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.ultragamepad"
+    namespace = "dev.rawpad"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.ultragamepad"
+        applicationId = "dev.rawpad"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

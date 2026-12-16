@@ -9,7 +9,7 @@
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
-        android:label="UltraGamepad"
+        android:label="RawPad"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
 
         <activity

@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import android.app.Activity
 import android.content.Context
@@ -112,7 +112,7 @@ class MainActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "UltraGamepad"
+            text = "RawPad"
             textSize = 22f
             setTextColor(Color.WHITE)
         }
@@ -301,7 +301,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        private const val PREFS_NAME = "ultragamepad_prefs"
+        private const val PREFS_NAME = "rawpad_prefs"
         private const val KEY_LAST_IP = "last_ip"
         private const val KEY_LAST_PORT = "last_port"
         private const val KEY_HAPTICS = "haptics_enabled"

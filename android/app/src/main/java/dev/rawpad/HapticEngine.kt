@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import android.content.Context
 import android.os.Build

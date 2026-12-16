@@ -1,5 +1,5 @@
 [package]
-name = "ultragamepad-server"
+name = "rawpad-server"
 version = "0.1.0"
 edition = "2021"
 

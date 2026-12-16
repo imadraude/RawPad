@@ -1,4 +1,4 @@
-package dev.ultragamepad
+package dev.rawpad
 
 import android.content.Context
 import android.net.wifi.WifiManager
@@ -97,7 +97,7 @@ class UdpTransport(context: Context) {
             } finally {
                 onFinished()
             }
-        }, "UltraGamepad-Discovery").start()
+        }, "RawPad-Discovery").start()
     }
 
     fun connect(
@@ -239,7 +239,7 @@ class UdpTransport(context: Context) {
                 sessionRunning.set(false)
                 socket?.close()
             }
-        }, "UltraGamepad-Sender")
+        }, "RawPad-Sender")
 
         senderThread = sender
         sender.start()
@@ -270,7 +270,7 @@ class UdpTransport(context: Context) {
                     if (!sessionRunning.get()) break
                 }
             }
-        }, "UltraGamepad-Receiver")
+        }, "RawPad-Receiver")
         receiver.start()
     }
 
@@ -323,7 +323,7 @@ class UdpTransport(context: Context) {
                 WifiManager.WIFI_MODE_FULL_HIGH_PERF
             }
             @Suppress("DEPRECATION")
-            val lock = wm.createWifiLock(mode, "UltraGamepad:LowLatency")
+            val lock = wm.createWifiLock(mode, "RawPad:LowLatency")
             lock.setReferenceCounted(false)
             lock.acquire()
             wifiLock = lock

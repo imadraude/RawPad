@@ -1,4 +1,4 @@
-# UltraGamepad (Android → Windows)
+# RawPad (Android → Windows)
 
 Ультралегкий і ультрашвидкий віртуальний Xbox 360 геймпад:
 - **Сервер (Windows x64, Rust):** ~0.5–1 МБ `.exe`, < 5 МБ RAM, сирий UDP + драйвер **ViGEmBus** (XInput).
@@ -12,10 +12,10 @@
 1. **На Windows (один раз):** встановіть драйвер віртуального контролера [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) (`ViGEmBusSetup_x64.exe`).
 2. **Запустіть сервер на ПК:**
    ```powershell
-   .\ultragamepad-server.exe
+   .\rawpad-server.exe
    ```
    Сервер покаже локальний IP і відкриє UDP-порт `26760` (можна змінити через `--port <номер>`, ім’я ПК — через `--name <назва>`, перевірити зв’язок без драйвера — через `--dry-run`).
-3. **На Android:** встановіть `app-release.apk` і відкрийте **UltraGamepad** — ПК з’явиться в списку автопошуку автоматично (або введіть IP вручну).
+3. **На Android:** встановіть `app-release.apk` і відкрийте **RawPad** — ПК з’явиться в списку автопошуку автоматично (або введіть IP вручну).
 
 ---
 
@@ -27,7 +27,7 @@
 ### Якщо Windows Firewall блокує вхідний UDP
 Запустіть PowerShell від імені адміністратора:
 ```powershell
-New-NetFirewallRule -DisplayName "UltraGamepad UDP 26760" -Direction Inbound -Protocol UDP -LocalPort 26760 -Action Allow
+New-NetFirewallRule -DisplayName "RawPad UDP 26760" -Direction Inbound -Protocol UDP -LocalPort 26760 -Action Allow
 ```
 
 ---
@@ -57,4 +57,4 @@ gradle -p android test assembleRelease
 ```
 
 ### GitHub Actions
-При кожному `push` у `main` / `feat/**` або ручному запуску workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) автоматично ганяє тести та збирає готові артефакти `gamepad-server-windows-x64` (`.exe`) і `gamepad-android-apk` (`.apk`).
+При кожному `push` у `main` / `feat/**` або ручному запуску workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) автоматично ганяє тести та збирає готові артефакти `rawpad-server-windows-x64` (`.exe`) і `rawpad-android-apk` (`.apk`).
