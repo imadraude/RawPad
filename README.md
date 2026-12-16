@@ -56,5 +56,6 @@ cargo build --release --manifest-path server/Cargo.toml
 gradle -p android test assembleRelease
 ```
 
-### GitHub Actions CI
-Every push to `main` / `feat/**` or manual dispatch runs [`.github/workflows/build.yml`](.github/workflows/build.yml), executing all Rust & Kotlin unit tests and uploading `rawpad-server-windows-x64` (`.exe`) and `rawpad-android-apk` (`.apk`).
+### GitHub Actions CI & Automated SemVer Releases
+- **CI ([`.github/workflows/build.yml`](.github/workflows/build.yml)):** runs all Rust & Kotlin unit tests and uploads build artifacts on every push / PR.
+- **Automated Releases ([`.github/workflows/release.yml`](.github/workflows/release.yml)):** automatically calculates the next [Semantic Version](https://semver.org/) from Conventional Commits on `main` (`fix:` / `perf:` → patch, `feat:` → minor, `BREAKING CHANGE` / `!:` → major), stamps the version into both the Windows `.exe` and Android `.apk`, generates `SHA256SUMS.txt`, and publishes a GitHub Release with release notes. You can also trigger a release manually via **Actions → Release RawPad (SemVer) → Run workflow** or by pushing a `vX.Y.Z` tag.

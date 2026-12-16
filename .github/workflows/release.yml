@@ -1,0 +1,261 @@
+name: Release RawPad (SemVer)
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump mode"
+        required: true
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Compute SemVer
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.semver.outputs.should_release }}
+      version: ${{ steps.semver.outputs.version }}
+      tag: ${{ steps.semver.outputs.tag }}
+      version_code: ${{ steps.semver.outputs.version_code }}
+      prev_tag: ${{ steps.semver.outputs.prev_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next semantic version
+        id: semver
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          MANUAL_BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          def git(*args):
+              r = subprocess.run(["git", *args], capture_output=True, text=True)
+              return r.returncode, r.stdout.strip()
+
+          def write_out(k, v):
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+                  f.write(f"{k}={v}\n")
+
+          event = os.environ["EVENT_NAME"]
+          ref_type = os.environ["REF_TYPE"]
+          ref_name = os.environ["REF_NAME"]
+          manual_bump = os.environ.get("MANUAL_BUMP", "auto")
+
+          rc, last_tag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*")
+          if rc != 0:
+              last_tag = ""
+
+          # Case 1: Explicitly pushed vX.Y.Z tag
+          if event == "push" and ref_type == "tag":
+              m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", ref_name)
+              if not m:
+                  write_out("should_release", "false")
+                  raise SystemExit(0)
+              major, minor, patch = map(int, m.groups())
+              rc_prev, prev_tag = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", f"{ref_name}^")
+              prev_tag = prev_tag if rc_prev == 0 else ""
+              version = f"{major}.{minor}.{patch}"
+              write_out("should_release", "true")
+              write_out("version", version)
+              write_out("tag", f"v{version}")
+              write_out("version_code", str(major * 10000 + minor * 100 + patch))
+              write_out("prev_tag", prev_tag)
+              print(f"Tag release: v{version}")
+              raise SystemExit(0)
+
+          # Case 2: No previous SemVer tag -> cut initial v0.1.0
+          if not last_tag:
+              major, minor, patch = 0, 1, 0
+              if manual_bump == "major":
+                  major, minor, patch = 1, 0, 0
+              elif manual_bump == "patch":
+                  major, minor, patch = 0, 0, 1
+              version = f"{major}.{minor}.{patch}"
+              write_out("should_release", "true")
+              write_out("version", version)
+              write_out("tag", f"v{version}")
+              write_out("version_code", str(major * 10000 + minor * 100 + patch))
+              write_out("prev_tag", "")
+              print(f"Initial release: v{version}")
+              raise SystemExit(0)
+
+          # Check if HEAD is already tagged
+          rc_head, head_tags = git("tag", "--points-at", "HEAD", "--list", "v[0-9]*.[0-9]*.[0-9]*")
+          if rc_head == 0 and head_tags and manual_bump == "auto":
+              print(f"HEAD already tagged ({head_tags}); skipping release.")
+              write_out("should_release", "false")
+              raise SystemExit(0)
+
+          m = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", last_tag)
+          major, minor, patch = map(int, m.groups())
+
+          if manual_bump in ("major", "minor", "patch"):
+              bump = manual_bump
+          else:
+              _, log = git("log", f"{last_tag}..HEAD", "--format=%s%n%b%n---COMMIT---")
+              commits = [c.strip() for c in log.split("---COMMIT---") if c.strip()]
+              bump = None
+              for c in commits:
+                  first = c.splitlines()[0]
+                  if "BREAKING CHANGE" in c or re.match(r"^[a-z]+(\([^)]*\))?!:", first):
+                      bump = "major"
+                      break
+                  if re.match(r"^feat(\([^)]*\))?:", first):
+                      bump = "minor"
+                  elif re.match(r"^(fix|perf)(\([^)]*\))?:", first) and bump is None:
+                      bump = "patch"
+
+          if bump is None:
+              print("No feat/fix/perf/breaking commits since", last_tag, "— skipping release.")
+              write_out("should_release", "false")
+              raise SystemExit(0)
+
+          if bump == "major":
+              major, minor, patch = major + 1, 0, 0
+          elif bump == "minor":
+              minor, patch = minor + 1, 0
+          else:
+              patch += 1
+
+          version = f"{major}.{minor}.{patch}"
+          write_out("should_release", "true")
+          write_out("version", version)
+          write_out("tag", f"v{version}")
+          write_out("version_code", str(major * 10000 + minor * 100 + patch))
+          write_out("prev_tag", last_tag)
+          print(f"Next release ({bump}): v{version} (from {last_tag})")
+          PY
+
+  build-windows:
+    name: Build Windows Server (${{ needs.version.outputs.tag }})
+    needs: version
+    if: needs.version.outputs.should_release == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set Cargo version to ${{ needs.version.outputs.version }}
+        shell: pwsh
+        run: |
+          $v = "${{ needs.version.outputs.version }}"
+          (Get-Content server/Cargo.toml) -replace '^version = ".*"', "version = `"$v`"" | Set-Content server/Cargo.toml
+
+      - name: Run server tests
+        run: cargo test --manifest-path server/Cargo.toml
+
+      - name: Build release binary
+        run: cargo build --release --manifest-path server/Cargo.toml
+
+      - name: Stage release binary
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item server/target/release/rawpad-server.exe "dist/rawpad-server-${{ needs.version.outputs.tag }}-windows-x64.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/rawpad-server-${{ needs.version.outputs.tag }}-windows-x64.exe
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android Client (${{ needs.version.outputs.tag }})
+    needs: version
+    if: needs.version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run unit tests and build release APK
+        run: >
+          gradle -p android test assembleRelease
+          -PversionName=${{ needs.version.outputs.version }}
+          -PversionCode=${{ needs.version.outputs.version_code }}
+
+      - name: Stage release APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "dist/rawpad-${{ needs.version.outputs.tag }}-android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist/rawpad-${{ needs.version.outputs.tag }}-android.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release (${{ needs.version.outputs.tag }})
+    needs: [version, build-windows, build-android]
+    if: needs.version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: release-assets
+        run: sha256sum * > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+          PREV_TAG: ${{ needs.version.outputs.prev_tag }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          if [ -n "$PREV_TAG" ]; then
+            gh release create "$TAG" release-assets/* \
+              --target "$TARGET_SHA" \
+              --title "RawPad $TAG" \
+              --generate-notes \
+              --notes-start-tag "$PREV_TAG"
+          else
+            gh release create "$TAG" release-assets/* \
+              --target "$TARGET_SHA" \
+              --title "RawPad $TAG" \
+              --generate-notes
+          fi
