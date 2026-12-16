@@ -65,7 +65,7 @@ class ProtocolTest {
 
     @Test
     fun decodeDiscoverAckAndPongValidAndMalformed() {
-        val nameBytes = "ПК-Ігри".toByteArray(Charsets.UTF_8)
+        val nameBytes = "Café-PC".toByteArray(Charsets.UTF_8)
         val ackBuf = ByteArray(5 + nameBytes.size)
         ackBuf[0] = 0x47
         ackBuf[1] = 0x13
@@ -75,7 +75,7 @@ class ProtocolTest {
         nameBytes.copyInto(ackBuf, 5)
 
         val ack = Protocol.decodeDiscoverAck(ackBuf, ackBuf.size)
-        assertEquals(Protocol.DiscoverAck(0xBEEF, "ПК-Ігри"), ack)
+        assertEquals(Protocol.DiscoverAck(0xBEEF, "Café-PC"), ack)
 
         // Unsigned 32-bit timestamp > Int.MAX_VALUE
         val highTs = 0xF000_0001L

@@ -48,10 +48,10 @@ pub fn run_loop<S: GamepadSink>(
                             let prev_peer = session.active_peer();
                             if let Some(applied) = session.on_input(peer, seq, state, now) {
                                 if prev_peer != Some(peer) {
-                                    println!("[session] підключено клієнта: {peer}");
+                                    println!("[session] client connected: {peer}");
                                 }
                                 if let Err(err) = sink.apply(&applied) {
-                                    eprintln!("[sink] помилка оновлення: {err}");
+                                    eprintln!("[sink] update error: {err}");
                                 }
                             }
                         }
@@ -66,7 +66,7 @@ pub fn run_loop<S: GamepadSink>(
                         }
                         Packet::Disconnect => {
                             if session.on_disconnect(peer) {
-                                println!("[session] клієнт відключився: {peer}");
+                                println!("[session] client disconnected: {peer}");
                                 let _ = sink.reset();
                             }
                         }
@@ -82,7 +82,7 @@ pub fn run_loop<S: GamepadSink>(
         }
 
         if session.check_watchdog(Instant::now()) {
-            println!("[session] watchdog 500 мс: зв’язок втрачено, скидання контролера в 0");
+            println!("[session] watchdog timeout: connection lost, resetting controller to neutral");
             let _ = sink.reset();
         }
     }

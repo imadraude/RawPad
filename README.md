@@ -1,60 +1,60 @@
 # RawPad (Android → Windows)
 
-Ультралегкий і ультрашвидкий віртуальний Xbox 360 геймпад:
-- **Сервер (Windows x64, Rust):** ~0.5–1 МБ `.exe`, < 5 МБ RAM, сирий UDP + драйвер **ViGEmBus** (XInput).
-- **Клієнт (Android 8+, чистий Kotlin без UI-фреймворків):** ~150–300 КБ APK, `requestUnbufferedDispatch()`, `WIFI_MODE_FULL_LOW_LATENCY`, 0 алокацій на гарячому шляху.
-- **Протокол:** 16-байтний бінарний UDP на одному порту `26760` (ввід, автопошук у LAN/USB, ping/pong, disconnect, watchdog 500 мс).
+Ultra-lightweight, ultra-low-latency virtual Xbox 360 gamepad over raw UDP:
+- **Server (Windows x64, Rust):** tiny standalone `.exe` (~87 KB zipped), < 5 MB RAM, raw UDP + **ViGEmBus** (native XInput).
+- **Client (Android 8+, pure Kotlin, zero UI frameworks):** tiny R8-minified APK (~35 KB zipped), `requestUnbufferedDispatch()`, `WIFI_MODE_FULL_LOW_LATENCY`, zero allocations on the hot path.
+- **Protocol:** 16-byte binary UDP on a single port `26760` (input state, LAN/USB auto-discovery, ping/pong RTT, clean disconnect, 500 ms failsafe watchdog).
 
 ---
 
-## Швидкий старт
+## Quick Start
 
-1. **На Windows (один раз):** встановіть драйвер віртуального контролера [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) (`ViGEmBusSetup_x64.exe`).
-2. **Запустіть сервер на ПК:**
+1. **On Windows (one-time setup):** install the virtual controller driver [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) (`ViGEmBusSetup_x64.exe`).
+2. **Start the PC server:**
    ```powershell
    .\rawpad-server.exe
    ```
-   Сервер покаже локальний IP і відкриє UDP-порт `26760` (можна змінити через `--port <номер>`, ім’я ПК — через `--name <назва>`, перевірити зв’язок без драйвера — через `--dry-run`).
-3. **На Android:** встановіть `app-release.apk` і відкрийте **RawPad** — ПК з’явиться в списку автопошуку автоматично (або введіть IP вручну).
+   The server prints its local IP and listens on UDP `26760` (customize with `--port <num>`, `--name <pc-name>`, or test networking without a driver via `--dry-run`).
+3. **On Android:** install `app-release.apk` and open **RawPad** — your PC appears automatically in the LAN discovery list (or enter the IP manually).
 
 ---
 
-## Мінімальна затримка: USB tethering vs Wi-Fi
+## Lowest Latency: USB Tethering vs Wi-Fi
 
-- **USB tethering (~2–5 мс, нульовий джитер):** підключіть телефон USB-кабелем до ПК → увімкніть на телефоні **USB-модем (USB tethering)**. Натисніть «Оновити пошук у LAN» — той самий UDP-протокол прозоро піде по USB.
-- **Wi-Fi 5 / 6 ГГц (~4–10 мс):** телефон і ПК мають бути в одній підмережі. Клієнт автоматично тримає `WIFI_MODE_FULL_LOW_LATENCY` і виставляє DSCP EF (`0xB8`) для пріоритетної черги WMM.
+- **USB Tethering (~2–5 ms, near-zero jitter):** connect your phone via USB cable and enable **USB tethering** on Android. Tap **Refresh LAN Scan** — the exact same UDP protocol transparently runs over USB.
+- **Wi-Fi 5 / 6 GHz (~4–10 ms):** keep phone and PC on the same subnet. The client holds `WIFI_MODE_FULL_LOW_LATENCY` and tags UDP packets with DSCP EF (`0xB8`) for WMM priority queues.
 
-### Якщо Windows Firewall блокує вхідний UDP
-Запустіть PowerShell від імені адміністратора:
+### Windows Firewall (if inbound UDP is blocked)
+Run PowerShell as Administrator:
 ```powershell
 New-NetFirewallRule -DisplayName "RawPad UDP 26760" -Direction Inbound -Protocol UDP -LocalPort 26760 -Action Allow
 ```
 
 ---
 
-## Керування наосліп
+## Eyes-Free (Blind) Controls
 
-Інтерфейс спроєктований так, щоб дивитися на монітор ПК, а не на екран телефона:
-- **Плаваючі стіки (Dynamic Origin):** дотик у будь-якій точці лівої або правої зони стіка миттєво стає його центром `(0, 0)` — промахнутися неможливо. Радіальна мертва зона `10%`, повне відхилення досягається на `85%` радіуса.
-- **Крайові `LT/LB` і `RT/RB`:** притиснуті впритул до верхніх кутів екрана для орієнтації за гранями корпуса.
-- **Секторні `ABXY` і `D-pad`:** без мертвих проміжків між кнопками, підтримують ковзання великого пальця та діагоналі D-pad.
-- **Різні тактильні кліки (Haptics):** важчий клік на тригери (`LT/RT`), легший на бампери (`LB/RB`), чіткий клік на кнопки/переходи й ледь помітний «тік» при виході стіка з мертвої зони та досягненні 100% упору.
-- **Захист від випадкового виходу:** системні бічні жести «Назад» заблоковані в зоні стіків, а вихід у меню підключення вимагає **утримання верхньої плашки статусу 0.6 с**.
+Designed so you watch your PC monitor instead of the phone screen:
+- **Floating Sticks (Dynamic Origin):** landing your thumb anywhere inside the left or right stick zone instantly sets `(0, 0)` there — impossible to miss blindly. `10%` radial deadzone with `85%` outer saturation.
+- **Edge-Anchored `LT/LB` and `RT/RB`:** flush against the top physical corners of the phone for natural index-finger indexing.
+- **Gapless Sector `ABXY` and `D-pad`:** zero dead gaps between buttons; supports smooth thumb sliding and 8-way D-pad diagonals.
+- **Distinct Haptic Feedback:** heavier click on triggers (`LT/RT`), lighter click on bumpers (`LB/RB`), crisp click on face buttons/slides, and subtle ticks when leaving deadzone or hitting 100% stick deflection.
+- **Accidental-Exit Guards:** Android edge back-swipes are excluded along the stick zones, and returning to the connect screen requires **holding the top status pill for 0.6 s**.
 
 ---
 
-## Локальна збірка й тести
+## Building & Testing Locally
 
-### Сервер (Rust)
+### Server (Rust)
 ```bash
 cargo test --manifest-path server/Cargo.toml
 cargo build --release --manifest-path server/Cargo.toml
 ```
 
-### Клієнт (Android / Gradle 8.11+, JDK 17, Android SDK 35)
+### Client (Android / Gradle 8.11+, JDK 17, Android SDK 35)
 ```bash
 gradle -p android test assembleRelease
 ```
 
-### GitHub Actions
-При кожному `push` у `main` / `feat/**` або ручному запуску workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) автоматично ганяє тести та збирає готові артефакти `rawpad-server-windows-x64` (`.exe`) і `rawpad-android-apk` (`.apk`).
+### GitHub Actions CI
+Every push to `main` / `feat/**` or manual dispatch runs [`.github/workflows/build.yml`](.github/workflows/build.yml), executing all Rust & Kotlin unit tests and uploading `rawpad-server-windows-x64` (`.exe`) and `rawpad-android-apk` (`.apk`).

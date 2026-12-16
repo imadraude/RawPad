@@ -97,12 +97,12 @@ class GamepadView(
 
     fun setConnectionInfo(host: String) {
         statusHost = host
-        cachedStatusText = "$host • …  (утрим. для виходу)"
+        cachedStatusText = "$host • …  (hold to exit)"
         postInvalidate()
     }
 
     fun updateRtt(rttMs: Int) {
-        cachedStatusText = "$statusHost • $rttMs мс  (утрим. для виходу)"
+        cachedStatusText = "$statusHost • $rttMs ms  (hold to exit)"
         postInvalidate()
     }
 
@@ -399,6 +399,6 @@ class GamepadView(
 
     companion object {
         private const val EXIT_HOLD_MS = 600L
-        private const val EXIT_HOLD_LABEL = "Вихід…"
+        private const val EXIT_HOLD_LABEL = "Exiting…"
     }
 }

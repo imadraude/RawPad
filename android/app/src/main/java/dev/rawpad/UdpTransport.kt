@@ -233,7 +233,7 @@ class UdpTransport(context: Context) {
                 }
             } catch (e: Exception) {
                 if (sessionRunning.get()) {
-                    onError(e.message ?: "Помилка підключення до $host:$port")
+                    onError(e.message ?: "Failed to connect to $host:$port")
                 }
             } finally {
                 sessionRunning.set(false)

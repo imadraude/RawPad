@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         card.addView(title)
 
         discoveryStatus = TextView(this).apply {
-            text = "Пошук ПК у мережі…"
+            text = "Searching for PCs on LAN…"
             textSize = 14f
             setTextColor(Color.parseColor("#94A3B8"))
             setPadding(0, dp(8), 0, dp(8))
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
         card.addView(serverListContainer)
 
         val scanBtn = Button(this).apply {
-            text = "Оновити пошук у LAN"
+            text = "Refresh LAN Scan"
             setOnClickListener { startDiscovery() }
         }
         card.addView(scanBtn)
@@ -143,7 +143,7 @@ class MainActivity : Activity() {
         }
 
         ipInput = EditText(this).apply {
-            hint = "IP сервера (напр. 192.168.1.50)"
+            hint = "Server IP (e.g. 192.168.1.50)"
             setText(savedIp)
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#64748B"))
@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         manualRow.addView(ipInput)
 
         portInput = EditText(this).apply {
-            hint = "Порт"
+            hint = "Port"
             setText(savedPort.toString())
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#64748B"))
@@ -164,7 +164,7 @@ class MainActivity : Activity() {
         card.addView(manualRow)
 
         hapticsCheck = CheckBox(this).apply {
-            text = "Тактильний відгук (для гри наосліп)"
+            text = "Haptic feedback (eyes-free play)"
             isChecked = savedHaptics
             setTextColor(Color.parseColor("#E2E8F0"))
             setOnCheckedChangeListener { _, isChecked ->
@@ -178,12 +178,12 @@ class MainActivity : Activity() {
         card.addView(hapticsCheck)
 
         val connectBtn = Button(this).apply {
-            text = "Підключити"
+            text = "Connect"
             setOnClickListener {
                 val host = ipInput.text.toString().trim()
                 val port = portInput.text.toString().trim().toIntOrNull() ?: Protocol.DEFAULT_PORT
                 if (host.isEmpty() || port !in 1..65535) {
-                    discoveryStatus.text = "Введіть коректний IP та порт (1..65535)"
+                    discoveryStatus.text = "Enter a valid IP and port (1..65535)"
                 } else {
                     connectToServer(host, port)
                 }
@@ -212,7 +212,7 @@ class MainActivity : Activity() {
     private fun startDiscovery() {
         serverListContainer.removeAllViews()
         val port = portInput.text.toString().trim().toIntOrNull() ?: Protocol.DEFAULT_PORT
-        discoveryStatus.text = "Сканування LAN / USB на порту $port…"
+        discoveryStatus.text = "Scanning LAN / USB on port $port…"
         var foundCount = 0
 
         transport.discoverServers(
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
             onFound = { server ->
                 runOnUiThread {
                     foundCount++
-                    discoveryStatus.text = "Знайдено ПК: $foundCount (натисніть для підключення)"
+                    discoveryStatus.text = "Found PCs: $foundCount (tap to connect)"
                     val btn = Button(this).apply {
                         text = "${server.name}  (${server.host}:${server.port})"
                         setOnClickListener { connectToServer(server.host, server.port) }
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (foundCount == 0) {
                         discoveryStatus.text =
-                            "ПК не знайдено — перевірте сервер / Wi-Fi / USB або введіть IP вручну"
+                            "No PC found — check server / Wi-Fi / USB or enter IP manually"
                     }
                 }
             },
@@ -265,7 +265,7 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     if (isPlaying) {
                         returnToConnectOverlay()
-                        discoveryStatus.text = "Помилка підключення: $msg"
+                        discoveryStatus.text = "Connection error: $msg"
                     }
                 }
             },

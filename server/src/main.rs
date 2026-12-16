@@ -38,21 +38,21 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<CliArgs, String
             "--port" => {
                 let raw = iter
                     .next()
-                    .ok_or_else(|| "Прапор --port вимагає номер порту (1..65535)".to_string())?;
+                    .ok_or_else(|| "Flag --port requires a port number (1..65535)".to_string())?;
                 port = raw
                     .parse::<u16>()
-                    .map_err(|_| format!("Некоректний порт '{raw}'"))?;
+                    .map_err(|_| format!("Invalid port '{raw}'"))?;
                 if port == 0 {
-                    return Err("Порт має бути в діапазоні 1..65535".to_string());
+                    return Err("Port must be in range 1..65535".to_string());
                 }
             }
             "--name" => {
                 let raw = iter
                     .next()
-                    .ok_or_else(|| "Прапор --name вимагає назву сервера".to_string())?;
+                    .ok_or_else(|| "Flag --name requires a server name".to_string())?;
                 name = raw;
             }
-            other => return Err(format!("Невідомий аргумент: {other}")),
+            other => return Err(format!("Unknown argument: {other}")),
         }
     }
 
@@ -67,14 +67,14 @@ fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<CliArgs, String
 fn print_help() {
     println!(
         "rawpad-server v{}\n\
-         Ультралегкий UDP-сервер віртуального Xbox 360 геймпада (ViGEmBus).\n\n\
-         Використання:\n\
-           rawpad-server [ПАРАМЕТРИ]\n\n\
-         Параметри:\n\
-           --port <1..65535>  UDP-порт (за замовчуванням {})\n\
-           --name <НАЗВА>     Назва ПК у LAN-автопошуку\n\
-           --dry-run          Режим без драйвера ViGEmBus (логує стан у консоль)\n\
-           -h, --help         Показати цю довідку",
+         Ultra-lightweight UDP virtual Xbox 360 gamepad server (ViGEmBus).\n\n\
+         Usage:\n\
+           rawpad-server [OPTIONS]\n\n\
+         Options:\n\
+           --port <1..65535>  UDP port (default {})\n\
+           --name <NAME>      PC name advertised in LAN discovery\n\
+           --dry-run          Run without ViGEmBus driver (logs state to stdout)\n\
+           -h, --help         Show this help",
         env!("CARGO_PKG_VERSION"),
         DEFAULT_PORT
     );
@@ -114,8 +114,8 @@ fn main() {
     let cli = match parse_args(std::env::args()) {
         Ok(args) => args,
         Err(err) => {
-            eprintln!("Помилка аргументів: {err}");
-            eprintln!("Запустіть з --help для довідки.");
+            eprintln!("Argument error: {err}");
+            eprintln!("Run with --help for usage.");
             process::exit(2);
         }
     };
@@ -132,8 +132,8 @@ fn main() {
     let socket = match UdpSocket::bind(&bind_addr) {
         Ok(s) => s,
         Err(err) => {
-            eprintln!("Не вдалося відкрити UDP {bind_addr}: {err}");
-            eprintln!("Можливо, порт зайнятий. Спробуйте інший через --port <номер>.");
+            eprintln!("Failed to bind UDP {bind_addr}: {err}");
+            eprintln!("Port may already be in use. Try another with --port <number>.");
             process::exit(1);
         }
     };
@@ -143,9 +143,9 @@ fn main() {
         .unwrap_or_else(|| "0.0.0.0".to_string());
 
     println!("=== RawPad Server ===");
-    println!("ПК:       {}", cli.name);
-    println!("Адреса:   {}:{} (UDP)", local_ip, cli.port);
-    println!("Вихід:    Ctrl+C");
+    println!("PC:       {}", cli.name);
+    println!("Address:  {}:{} (UDP)", local_ip, cli.port);
+    println!("Exit:     Ctrl+C");
 
     let config = ServerConfig {
         port: cli.port,
@@ -154,7 +154,7 @@ fn main() {
     };
 
     let result = if cli.dry_run {
-        println!("Режим:    dry-run (без віртуального контролера)");
+        println!("Mode:     dry-run (no virtual controller)");
         let mut sink = DryRunSink::new();
         run_loop(socket, &config, &mut sink, &RUNNING)
     } else {
@@ -162,7 +162,7 @@ fn main() {
         {
             match rawpad_server::sink::VigemSink::connect() {
                 Ok(mut sink) => {
-                    println!("Контролер: Xbox 360 (ViGEmBus) підключено");
+                    println!("Gamepad:  Xbox 360 (ViGEmBus) connected");
                     run_loop(socket, &config, &mut sink, &RUNNING)
                 }
                 Err(err) => {
@@ -174,16 +174,16 @@ fn main() {
         #[cfg(not(windows))]
         {
             eprintln!(
-                "Емуляція ViGEmBus підтримується лише на Windows.\n\
-                 На цій ОС запускайте сервер з прапором --dry-run для тестування мережі."
+                "ViGEmBus emulation is only supported on Windows.\n\
+                 On this OS, pass --dry-run to test networking without a driver."
             );
             process::exit(1);
         }
     };
 
     if let Err(err) = result {
-        eprintln!("Помилка UDP-циклу: {err}");
+        eprintln!("UDP loop error: {err}");
         process::exit(1);
     }
-    println!("Сервер зупинено.");
+    println!("Server stopped.");
 }

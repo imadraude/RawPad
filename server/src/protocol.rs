@@ -240,7 +240,8 @@ mod tests {
 
     #[test]
     fn discover_ack_truncates_utf8_safely_at_48_bytes() {
-        let long_name = "Ї".repeat(30);
+        // 30 two-byte UTF-8 chars ('é') = 60 bytes -> safely truncated to 48 bytes (24 chars)
+        let long_name = "é".repeat(30);
         let mut ack = [0u8; 53];
         let n = encode_discover_ack(7, &long_name, &mut ack);
         assert_eq!(n, 53);
@@ -249,7 +250,7 @@ mod tests {
             decode(&ack[..n]),
             Some(Packet::DiscoverAck {
                 nonce: 7,
-                name: "Ї".repeat(24)
+                name: "é".repeat(24)
             })
         );
     }

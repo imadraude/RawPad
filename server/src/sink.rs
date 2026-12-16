@@ -53,9 +53,9 @@ impl VigemSink {
     pub fn connect() -> Result<Self, String> {
         let client = vigem_client::Client::connect().map_err(|e| {
             format!(
-                "Не вдалося підключитися до драйвера ViGEmBus ({e:?}).\n\
-                 Встановіть ViGEmBusSetup_x64.exe з https://github.com/nefarius/ViGEmBus/releases\n\
-                 Або запустіть сервер з прапором --dry-run для перевірки мережі без драйвера."
+                "Failed to connect to ViGEmBus driver ({e:?}).\n\
+                 Install ViGEmBusSetup_x64.exe from https://github.com/nefarius/ViGEmBus/releases\n\
+                 Or pass --dry-run to test networking without the driver."
             )
         })?;
         let mut target =
